@@ -242,6 +242,8 @@ if ($uri === '/api/pembelian' && $method === 'GET') {
     $status = trim(isset($_GET['status']) ? $_GET['status'] : '');
     $peruntukan = trim(isset($_GET['peruntukan']) ? $_GET['peruntukan'] : '');
     $bulan = trim(isset($_GET['bulan']) ? $_GET['bulan'] : '');
+    $startDate = trim(isset($_GET['startDate']) ? $_GET['startDate'] : '');
+    $endDate = trim(isset($_GET['endDate']) ? $_GET['endDate'] : '');
     $kategori = trim(isset($_GET['kategori']) ? $_GET['kategori'] : '');
 
     // 1. Hitung ringkasan stats kartu (belum, diproses, dibayar)
@@ -280,7 +282,19 @@ if ($uri === '/api/pembelian' && $method === 'GET') {
         $where[] = "p.peruntukan = :peruntukan";
         $params[':peruntukan'] = $peruntukan;
     }
-    if ($bulan !== '') {
+    
+    // Filter Tanggal Tunggal atau Rentang Periode
+    if ($startDate !== '' && $endDate !== '') {
+        $where[] = "p.tanggal >= :startDate AND p.tanggal <= :endDate";
+        $params[':startDate'] = $startDate;
+        $params[':endDate'] = $endDate;
+    } elseif ($startDate !== '') {
+        $where[] = "p.tanggal = :startDate";
+        $params[':startDate'] = $startDate;
+    } elseif ($endDate !== '') {
+        $where[] = "p.tanggal <= :endDate";
+        $params[':endDate'] = $endDate;
+    } elseif ($bulan !== '') {
         $where[] = "p.tanggal LIKE :bulan";
         $params[':bulan'] = $bulan . '-%';
     }

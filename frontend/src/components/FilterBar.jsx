@@ -1,15 +1,16 @@
 import React from 'react';
-import { Search, Filter, X } from 'lucide-react';
+import { Search, Filter, X, Calendar } from 'lucide-react';
 
 export default function FilterBar({
   search, setSearch,
   kategori, setKategori,
   peruntukan, setPeruntukan,
-  bulan, setBulan,
+  startDate, setStartDate,
+  endDate, setEndDate,
   masterPeruntukan = [],
   onReset
 }) {
-  const hasFilter = search || kategori || peruntukan || bulan;
+  const hasFilter = search || kategori || peruntukan || startDate || endDate;
 
   return (
     <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm mb-6 flex flex-wrap gap-3 items-center justify-between">
@@ -56,13 +57,38 @@ export default function FilterBar({
           ))}
         </select>
 
-        {/* Filter Bulan */}
-        <input
-          type="month"
-          value={bulan}
-          onChange={e => setBulan(e.target.value)}
-          className="text-sm bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
-        />
+        {/* Filter Tanggal Fleksibel (1 Tanggal atau Rentang Periode) */}
+        <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus-within:ring-2 focus-within:ring-teal-500/20 focus-within:border-teal-600 transition">
+          <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <div className="flex items-center gap-1">
+            <input
+              type="date"
+              title="Dari Tanggal (isi ini saja untuk filter 1 tanggal)"
+              value={startDate || ''}
+              onChange={e => setStartDate(e.target.value)}
+              className="text-xs bg-transparent border-none p-0 focus:outline-none text-slate-700 cursor-pointer"
+            />
+            <span className="text-[11px] text-slate-400 font-medium px-0.5">s/d</span>
+            <input
+              type="date"
+              title="Sampai Tanggal (kosongkan jika hanya 1 tanggal)"
+              min={startDate || undefined}
+              value={endDate || ''}
+              onChange={e => setEndDate(e.target.value)}
+              className="text-xs bg-transparent border-none p-0 focus:outline-none text-slate-700 cursor-pointer"
+            />
+          </div>
+          {(startDate || endDate) && (
+            <button
+              type="button"
+              onClick={() => { setStartDate(''); setEndDate(''); }}
+              className="text-slate-400 hover:text-slate-600 ml-0.5"
+              title="Hapus filter tanggal"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
 
         {hasFilter && (
           <button

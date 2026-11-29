@@ -370,6 +370,8 @@ const server = http.createServer((req, res) => {
     const status = (url.searchParams.get('status') || '').trim();
     const peruntukan = (url.searchParams.get('peruntukan') || '').trim();
     const bulan = (url.searchParams.get('bulan') || '').trim();
+    const startDate = (url.searchParams.get('startDate') || '').trim();
+    const endDate = (url.searchParams.get('endDate') || '').trim();
     const kategori = (url.searchParams.get('kategori') || '').trim();
 
     const all = getAllPembelian();
@@ -377,7 +379,17 @@ const server = http.createServer((req, res) => {
       if (kategori && p.kategori !== kategori) return false;
       if (status && p.status !== status) return false;
       if (peruntukan && p.peruntukan !== peruntukan) return false;
-      if (bulan && (!p.tanggal || !p.tanggal.startsWith(bulan))) return false;
+      
+      // Filter Tanggal / Rentang Periode
+      if (startDate && endDate) {
+        if (!p.tanggal || p.tanggal < startDate || p.tanggal > endDate) return false;
+      } else if (startDate) {
+        if (!p.tanggal || p.tanggal !== startDate) return false;
+      } else if (endDate) {
+        if (!p.tanggal || p.tanggal > endDate) return false;
+      } else if (bulan && (!p.tanggal || !p.tanggal.startsWith(bulan))) {
+        return false;
+      }
       if (search) {
         const matchToko = (p.toko || '').toLowerCase().includes(search);
         const matchNo = (p.noPesanan || '').toLowerCase().includes(search);

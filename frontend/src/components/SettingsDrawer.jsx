@@ -40,7 +40,15 @@ export default function SettingsDrawer({
     let lines = [];
     lines.push('📋 *REKAP PEMBELIAN*');
     if (filterInfo.peruntukan) lines.push(`Peruntukan: ${filterInfo.peruntukan}`);
-    if (filterInfo.bulan) lines.push(`Periode: ${filterInfo.bulan}`);
+    if (filterInfo.startDate && filterInfo.endDate) {
+      lines.push(`Periode: ${formatTanggal(filterInfo.startDate)} s/d ${formatTanggal(filterInfo.endDate)}`);
+    } else if (filterInfo.startDate) {
+      lines.push(`Tanggal: ${formatTanggal(filterInfo.startDate)}`);
+    } else if (filterInfo.endDate) {
+      lines.push(`Sampai: ${formatTanggal(filterInfo.endDate)}`);
+    } else if (filterInfo.bulan) {
+      lines.push(`Periode: ${filterInfo.bulan}`);
+    }
     lines.push(`Total Item: ${filteredItems.length} transaksi`);
     lines.push('-----------------------------');
 

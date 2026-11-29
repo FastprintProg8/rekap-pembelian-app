@@ -197,7 +197,15 @@ export default function LaporanPdfModal({
             </div>
             <div className="text-right text-xs text-slate-500">
               <p className="font-semibold text-slate-800">Tanggal Cetak: {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-              {filterInfo.bulan && <p>Periode: <b>{filterInfo.bulan}</b></p>}
+              {filterInfo.startDate && filterInfo.endDate ? (
+                <p>Periode: <b>{formatTanggal(filterInfo.startDate)} s/d {formatTanggal(filterInfo.endDate)}</b></p>
+              ) : filterInfo.startDate ? (
+                <p>Tanggal: <b>{formatTanggal(filterInfo.startDate)}</b></p>
+              ) : filterInfo.endDate ? (
+                <p>Sampai: <b>{formatTanggal(filterInfo.endDate)}</b></p>
+              ) : filterInfo.bulan ? (
+                <p>Periode: <b>{filterInfo.bulan}</b></p>
+              ) : null}
               {filterInfo.peruntukan && <p>Peruntukan: <b>{filterInfo.peruntukan}</b></p>}
               {filterInfo.kategori && <p>Tipe: <b>{filterInfo.kategori === 'gaji' ? 'Gaji Karyawan' : 'Pembelian Barang'}</b></p>}
             </div>

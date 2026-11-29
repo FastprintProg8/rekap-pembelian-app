@@ -68,7 +68,7 @@ export const api = {
     };
   },
 
-  async getPembelianServer({ page = 1, limit = 20, search = '', status = '', peruntukan = '', bulan = '', kategori = '' } = {}) {
+  async getPembelianServer({ page = 1, limit = 20, search = '', status = '', peruntukan = '', bulan = '', startDate = '', endDate = '', kategori = '' } = {}) {
     const params = new URLSearchParams();
     if (page) params.append('page', page);
     if (limit) params.append('limit', limit);
@@ -76,6 +76,8 @@ export const api = {
     if (status) params.append('status', status);
     if (peruntukan) params.append('peruntukan', peruntukan);
     if (bulan) params.append('bulan', bulan);
+    if (startDate) params.append('startDate', startDate);
+    if (endDate) params.append('endDate', endDate);
     if (kategori) params.append('kategori', kategori);
 
     try {

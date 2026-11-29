@@ -27,7 +27,8 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [kategoriFilter, setKategoriFilter] = useState('');
   const [peruntukanFilter, setPeruntukanFilter] = useState('');
-  const [bulanFilter, setBulanFilter] = useState('');
+  const [startDateFilter, setStartDateFilter] = useState('');
+  const [endDateFilter, setEndDateFilter] = useState('');
 
   // Server-side State
   const [page, setPage] = useState(1);
@@ -56,7 +57,8 @@ export default function App() {
           status: statusFilter,
           kategori: kategoriFilter,
           peruntukan: peruntukanFilter,
-          bulan: bulanFilter
+          startDate: startDateFilter,
+          endDate: endDateFilter
         });
         setPdfItems(res?.data || []);
       } catch (e) {
@@ -120,7 +122,8 @@ export default function App() {
       status: statusFilter,
       kategori: kategoriFilter,
       peruntukan: peruntukanFilter,
-      bulan: bulanFilter
+      startDate: startDateFilter,
+      endDate: endDateFilter
     });
 
     if (res && res.isServer) {
@@ -140,7 +143,7 @@ export default function App() {
       }, 300);
       return () => clearTimeout(timer);
     }
-  }, [search, statusFilter, kategoriFilter, peruntukanFilter, bulanFilter, isServer]);
+  }, [search, statusFilter, kategoriFilter, peruntukanFilter, startDateFilter, endDateFilter, isServer]);
 
   // Save Item
   const handleSaveItem = async (itemData) => {
@@ -253,7 +256,8 @@ export default function App() {
           status: statusFilter,
           kategori: kategoriFilter,
           peruntukan: peruntukanFilter,
-          bulan: bulanFilter
+          startDate: startDateFilter,
+          endDate: endDateFilter
         });
         itemsToExport = res?.data || [];
       } catch (e) {
@@ -357,7 +361,12 @@ export default function App() {
     const a = document.createElement('a');
     a.href = url;
     const dateStr = new Date().toISOString().slice(0, 10);
-    const filterTag = bulanFilter ? `-${bulanFilter}` : '';
+    let filterTag = '';
+    if (startDateFilter && endDateFilter) {
+      filterTag = `-${startDateFilter}_sd_${endDateFilter}`;
+    } else if (startDateFilter) {
+      filterTag = `-${startDateFilter}`;
+    }
     a.download = `rekap-kost-g23${filterTag}-${dateStr}.csv`;
     a.click();
   };
@@ -368,7 +377,16 @@ export default function App() {
       if (statusFilter && item.status !== statusFilter) return false;
       if (kategoriFilter && (item.kategori || 'barang') !== kategoriFilter) return false;
       if (peruntukanFilter && item.peruntukan !== peruntukanFilter) return false;
-      if (bulanFilter && (!item.tanggal || !item.tanggal.startsWith(bulanFilter))) return false;
+      
+      // Filter Tanggal Tunggal atau Rentang Periode
+      if (startDateFilter && endDateFilter) {
+        if (!item.tanggal || item.tanggal < startDateFilter || item.tanggal > endDateFilter) return false;
+      } else if (startDateFilter) {
+        if (!item.tanggal || item.tanggal !== startDateFilter) return false;
+      } else if (endDateFilter) {
+        if (!item.tanggal || item.tanggal > endDateFilter) return false;
+      }
+
       if (search) {
         const q = search.toLowerCase();
         const matchToko = (item.toko || '').toLowerCase().includes(q);
@@ -490,10 +508,19 @@ export default function App() {
           setKategori={setKategoriFilter}
           peruntukan={peruntukanFilter}
           setPeruntukan={setPeruntukanFilter}
-          bulan={bulanFilter}
-          setBulan={setBulanFilter}
+          startDate={startDateFilter}
+          setStartDate={setStartDateFilter}
+          endDate={endDateFilter}
+          setEndDate={setEndDateFilter}
           masterPeruntukan={master.peruntukan || []}
-          onReset={() => { setSearch(''); setKategoriFilter(''); setPeruntukanFilter(''); setBulanFilter(''); setStatusFilter(''); }}
+          onReset={() => {
+            setSearch('');
+            setKategoriFilter('');
+            setPeruntukanFilter('');
+            setStartDateFilter('');
+            setEndDateFilter('');
+            setStatusFilter('');
+          }}
         />
 
         {/* Tabel Rekap */}
@@ -548,7 +575,7 @@ export default function App() {
         onClose={() => setIsSettingsOpen(false)}
         pembelian={pembelian}
         filteredItems={filteredItems}
-        filterInfo={{ peruntukan: peruntukanFilter, bulan: bulanFilter }}
+        filterInfo={{ peruntukan: peruntukanFilter, startDate: startDateFilter, endDate: endDateFilter }}
         master={master}
         aiApiKey={aiApiKey}
         onSaveAiKey={handleSaveAiKey}
@@ -564,7 +591,8 @@ export default function App() {
         onClose={() => setIsPdfOpen(false)}
         items={pdfItems}
         filterInfo={{
-          bulan: bulanFilter,
+          startDate: startDateFilter,
+          endDate: endDateFilter,
           peruntukan: peruntukanFilter,
           kategori: kategoriFilter,
           status: statusFilter,
