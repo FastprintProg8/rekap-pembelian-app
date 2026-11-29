@@ -1,5 +1,6 @@
-import React, { useRef } from 'react';
-import { X, Printer, Download, Calendar, DollarSign, CheckCircle2, Clock, Image as ImageIcon, FileCheck } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { X, Printer, Download, Calendar, DollarSign, CheckCircle2, Clock, Image as ImageIcon, FileCheck, Loader2 } from 'lucide-react';
+import html2pdf from 'html2pdf.js';
 import { formatRupiah, formatTanggal, resolveImageUrl } from '../utils/formatters';
 
 export default function LaporanPdfModal({
@@ -9,6 +10,7 @@ export default function LaporanPdfModal({
   filterInfo = {}
 }) {
   const printAreaRef = useRef(null);
+  const [isGenerating, setIsGenerating] = useState(false);
 
   if (!isOpen) return null;
 
@@ -99,6 +101,56 @@ export default function LaporanPdfModal({
   // Urutkan minggu dari yang paling baru / terkini ke minggu lampau
   const weeklyList = Object.values(weeklySummary).sort((a, b) => b.start - a.start);
 
+  const handleDownloadPdf = async () => {
+    if (!printAreaRef.current || isGenerating) return;
+
+    try {
+      setIsGenerating(true);
+
+      // Generate timestamp unik: YYYYMMDD-HHmmss
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const year = now.getFullYear();
+      const month = pad(now.getMonth() + 1);
+      const day = pad(now.getDate());
+      const hours = pad(now.getHours());
+      const minutes = pad(now.getMinutes());
+      const seconds = pad(now.getSeconds());
+      const timestamp = `${year}${month}${day}-${hours}${minutes}${seconds}`;
+      const filename = `laporan-rekap-g23-${timestamp}.pdf`;
+
+      const element = printAreaRef.current;
+
+      const opt = {
+        margin: [8, 8, 10, 8], // mm [top, left, bottom, right]
+        filename: filename,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          logging: false,
+          scrollY: 0,
+          scrollX: 0
+        },
+        jsPDF: {
+          unit: 'mm',
+          format: 'a4',
+          orientation: 'portrait'
+        },
+        pagebreak: {
+          mode: ['avoid-all', 'css', 'legacy']
+        }
+      };
+
+      await html2pdf().set(opt).from(element).save();
+    } catch (error) {
+      console.error('Gagal men-generate PDF:', error);
+      alert('Terjadi kesalahan saat membuat file PDF: ' + (error?.message || error));
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const handlePrint = () => {
     window.print();
   };
@@ -171,14 +223,35 @@ export default function LaporanPdfModal({
           </div>
           <div className="flex items-center gap-2">
             <button
+              onClick={handleDownloadPdf}
+              disabled={isGenerating}
+              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-teal-700 hover:bg-teal-800 disabled:bg-teal-400 text-white rounded-xl text-xs font-bold shadow-sm transition cursor-pointer"
+              title="Download file PDF langsung ke HP/Komputer"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Membuat PDF...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4" />
+                  <span>Download PDF</span>
+                </>
+              )}
+            </button>
+            <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold shadow-sm transition cursor-pointer"
+              disabled={isGenerating}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition cursor-pointer border border-slate-300"
+              title="Buka dialog print browser untuk cetak ke mesin printer"
             >
               <Printer className="w-4 h-4" />
-              <span>Cetak / Simpan PDF</span>
+              <span>Cetak (Ctrl+P)</span>
             </button>
             <button
               onClick={onClose}
+              disabled={isGenerating}
               className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-xl transition cursor-pointer"
             >
               <X className="w-5 h-5" />
