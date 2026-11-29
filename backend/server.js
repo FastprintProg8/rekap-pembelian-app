@@ -552,6 +552,17 @@ const server = http.createServer((req, res) => {
       res.writeHead(500);
       return res.end('Error loading dist. Pastikan frontend sudah di-build.');
     }
+    
+    // Jangan pernah simpan cache untuk HTML atau sw.js agar HP selalu mendapat versi terbaru
+    if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    } else {
+      // File asset Vite (CSS & JS ber-hash unik) boleh di-cache panjang
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+
     res.writeHead(200, { 'Content-Type': contentType });
     res.end(content);
   });

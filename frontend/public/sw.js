@@ -1,15 +1,18 @@
-// Naikkan nomor versi ini setiap kali index.html diperbarui.
-const CACHE = 'rekap-pembelian-v2';
+// Versi ServiceWorker dinaikkan otomatis setiap ada rilis baru
+const CACHE_VERSION = 'rekap-pembelian-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // Langsung aktifkan SW baru tanpa menunggu tab lama ditutup
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE_VERSION).then(c => c.addAll(SHELL)));
 });
 
 self.addEventListener('activate', e => {
+  // Hapus semua cache versi lama seketika dan ambil kendali client (HP/Browser)
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE_VERSION).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -19,29 +22,42 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Data dari server (API) selalu diambil langsung, tidak pernah dari cache
+  // 1. Data dari server (API) selalu langsung ke network
   if (url.pathname.includes('/api/')) return;
 
-  // Halaman: ambil versi terbaru saat online, pakai cache saat offline
-  if (req.mode === 'navigate') {
+  // 2. Navigasi Halaman Utama (HTML): Selalu Network-First
+  // Ambil HTML terbaru dari server agar script JS & CSS versi baru langsung termuat tanpa cache lama
+  if (req.mode === 'navigate' || req.destination === 'document') {
     e.respondWith(
-      fetch(req)
-        .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return res; })
-        .catch(() => caches.match('./index.html'))
+      fetch(req, { cache: 'no-cache' })
+        .then(res => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_VERSION).then(c => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then(cached => cached || caches.match('./index.html')))
     );
     return;
   }
 
-  // File aplikasi & font: tampilkan dari cache, perbarui di belakang layar
-  const ok = url.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$/.test(url.host);
-  if (!ok) return;
+  // 3. File Asset Vite (index-XXXX.js / index-XXXX.css sudah memiliki hash unik):
+  // Cache-First aman karena tiap build hash filenya selalu berganti
+  const isSameOrigin = url.origin === location.origin;
+  const isFont = /fonts\.(googleapis|gstatic)\.com$/.test(url.host);
+  if (!isSameOrigin && !isFont) return;
+
   e.respondWith(
     caches.match(req).then(hit => {
-      const net = fetch(req).then(res => {
-        if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+      if (hit) return hit;
+      return fetch(req).then(res => {
+        if (res.ok || res.type === 'opaque') {
+          const copy = res.clone();
+          caches.open(CACHE_VERSION).then(c => c.put(req, copy));
+        }
         return res;
-      }).catch(() => hit);
-      return hit || net;
+      });
     })
   );
 });

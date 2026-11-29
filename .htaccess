@@ -8,6 +8,15 @@ RewriteRule ^api/(.*)$ api.php [QSA,L]
 # File index.html default
 DirectoryIndex index.html
 
+# Mencegah browser HP menyimpan cache file index.html dan sw.js
+<FilesMatch "^(index\.html|sw\.js)$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </IfModule>
+</FilesMatch>
+
 # Lindungi database, kunci API (.env), dan file server dari diunduh lewat browser
 <FilesMatch "(^\.|\.(db|db-wal|db-shm|sqlite|sh|md|yml|yaml|bat)$|^(server\.js|package\.json|Dockerfile)$)">
   Require all denied
