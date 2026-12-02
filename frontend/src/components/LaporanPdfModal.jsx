@@ -130,7 +130,44 @@ export default function LaporanPdfModal({
           useCORS: true,
           logging: false,
           scrollY: 0,
-          scrollX: 0
+          scrollX: 0,
+          onclone: (clonedDoc) => {
+            const ctx = document.createElement('canvas').getContext('2d');
+            const convertOklch = (val) => {
+              if (!val || !val.includes('oklch')) return val;
+              return val.replace(/oklch\([^)]+\)/g, (match) => {
+                ctx.fillStyle = '#000000';
+                ctx.fillStyle = match;
+                return ctx.fillStyle;
+              });
+            };
+
+            const colorProps = [
+              'color',
+              'backgroundColor',
+              'borderTopColor',
+              'borderRightColor',
+              'borderBottomColor',
+              'borderLeftColor',
+              'outlineColor',
+              'textDecorationColor',
+              'fill',
+              'stroke',
+              'boxShadow',
+              'backgroundImage'
+            ];
+
+            const elements = clonedDoc.querySelectorAll('*');
+            elements.forEach((el) => {
+              const cs = clonedDoc.defaultView.getComputedStyle(el);
+              colorProps.forEach((prop) => {
+                const val = cs[prop];
+                if (val && val.includes('oklch')) {
+                  el.style[prop] = convertOklch(val);
+                }
+              });
+            });
+          }
         },
         jsPDF: {
           unit: 'mm',
