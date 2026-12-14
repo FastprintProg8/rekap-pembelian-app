@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, Plus, Trash2, Settings, ShieldCheck } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Plus, Settings, ShieldCheck, Pencil, Check, AlertCircle } from 'lucide-react';
 
 const MASTER_CATEGORIES = [
   {
@@ -25,12 +25,37 @@ const MASTER_CATEGORIES = [
 ];
 
 export default function MasterDataModal({ isOpen, onClose, master, onSaveMaster }) {
-  const [data, setData] = useState(master);
+  const [data, setData] = useState(master || {});
   const [inputs, setInputs] = useState({});
+  const [editing, setEditing] = useState(null); // { key, index, value }
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
+  useEffect(() => {
+    setData(master || {});
+    if (isOpen) {
+      setEditing(null);
+      setSaveError('');
+    }
+  }, [master, isOpen]);
 
   if (!isOpen) return null;
 
-  const handleAdd = (key) => {
+  const persistUpdate = async (updated, prevData) => {
+    setData(updated);
+    setSaveError('');
+    setSaving(true);
+    try {
+      await onSaveMaster(updated);
+    } catch (err) {
+      setData(prevData);
+      setSaveError(err?.message || 'Gagal menyimpan ke server');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAdd = async (key) => {
     const val = (inputs[key] || '').trim();
     if (!val) return;
     const currentList = data[key] || [];
@@ -38,18 +63,49 @@ export default function MasterDataModal({ isOpen, onClose, master, onSaveMaster 
       alert('Isian tersebut sudah ada!');
       return;
     }
+    const prevData = data;
     const updated = { ...data, [key]: [...currentList, val] };
-    setData(updated);
     setInputs(prev => ({ ...prev, [key]: '' }));
-    onSaveMaster(updated);
+    await persistUpdate(updated, prevData);
   };
 
-  const handleRemove = (key, index) => {
+  const handleStartEdit = (key, index, currentVal) => {
+    setEditing({ key, index, value: currentVal });
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editing) return;
+    const { key, index, value } = editing;
+    const trimmed = value.trim();
+    if (!trimmed) {
+      alert('Isian tidak boleh kosong!');
+      return;
+    }
     const currentList = data[key] || [];
+    if (currentList.some((item, i) => i !== index && item.toLowerCase() === trimmed.toLowerCase())) {
+      alert('Isian tersebut sudah ada!');
+      return;
+    }
+    if (currentList[index] === trimmed) {
+      setEditing(null);
+      return;
+    }
+    const prevData = data;
+    const updatedList = currentList.map((item, i) => (i === index ? trimmed : item));
+    const updated = { ...data, [key]: updatedList };
+    setEditing(null);
+    await persistUpdate(updated, prevData);
+  };
+
+  const handleRemove = async (key, index) => {
+    const currentList = data[key] || [];
+    const prevData = data;
     const updatedList = currentList.filter((_, i) => i !== index);
     const updated = { ...data, [key]: updatedList };
-    setData(updated);
-    onSaveMaster(updated);
+    if (editing && editing.key === key && editing.index === index) {
+      setEditing(null);
+    }
+    await persistUpdate(updated, prevData);
   };
 
   return (
@@ -91,22 +147,78 @@ export default function MasterDataModal({ isOpen, onClose, master, onSaveMaster 
                   {list.length === 0 ? (
                     <span className="text-xs text-slate-400 italic">Belum ada data</span>
                   ) : (
-                    list.map((item, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-lg font-medium shadow-2xs"
-                      >
-                        {item}
-                        <button
-                          type="button"
-                          onClick={() => handleRemove(cat.key, idx)}
-                          className="text-slate-400 hover:text-rose-600 p-0.5 rounded transition"
-                          title={`Hapus ${item}`}
+                    list.map((item, idx) => {
+                      const isEditing = editing && editing.key === cat.key && editing.index === idx;
+                      if (isEditing) {
+                        return (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center gap-1 bg-white border border-teal-500 text-slate-700 text-xs px-2 py-0.5 rounded-lg font-medium shadow-2xs ring-2 ring-teal-500/20"
+                          >
+                            <input
+                              type="text"
+                              autoFocus
+                              value={editing.value}
+                              onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleSaveEdit();
+                                } else if (e.key === 'Escape') {
+                                  setEditing(null);
+                                }
+                              }}
+                              className="text-xs text-slate-800 bg-transparent focus:outline-none w-32 sm:w-40"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleSaveEdit}
+                              className="text-teal-600 hover:text-teal-800 p-0.5 rounded transition"
+                              title="Simpan perubahan"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditing(null)}
+                              className="text-slate-400 hover:text-slate-600 p-0.5 rounded transition"
+                              title="Batal edit"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </span>
+                        );
+                      }
+                      return (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-lg font-medium shadow-2xs"
                         >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))
+                          <span
+                            onDoubleClick={() => handleStartEdit(cat.key, idx, item)}
+                            title="Klik ikon pensil untuk edit"
+                          >
+                            {item}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleStartEdit(cat.key, idx, item)}
+                            className="text-slate-400 hover:text-teal-700 p-0.5 rounded transition"
+                            title={`Edit ${item}`}
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemove(cat.key, idx)}
+                            className="text-slate-400 hover:text-rose-600 p-0.5 rounded transition"
+                            title={`Hapus ${item}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      );
+                    })
                   )}
                 </div>
 
@@ -135,11 +247,18 @@ export default function MasterDataModal({ isOpen, onClose, master, onSaveMaster 
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-slate-100 bg-slate-50 rounded-b-2xl flex items-center justify-between">
-          <span className="text-[11px] text-slate-400 flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
-            Tersimpan otomatis ke database
-          </span>
+        <div className="px-6 py-3 border-t border-slate-100 bg-slate-50 rounded-b-2xl flex items-center justify-between gap-3">
+          {saveError ? (
+            <span className="text-[11px] text-rose-600 flex items-center gap-1 font-medium">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              {saveError}
+            </span>
+          ) : (
+            <span className="text-[11px] text-slate-400 flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
+              {saving ? 'Menyimpan ke database...' : 'Tersimpan otomatis ke database'}
+            </span>
+          )}
           <button
             onClick={onClose}
             className="px-4 py-1.5 text-xs font-bold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition cursor-pointer"

@@ -178,12 +178,27 @@ export const api = {
 
   async saveMaster(masterData) {
     try {
-      await fetch(`${getApiBase()}/master`, {
+      const res = await fetch(`${getApiBase()}/master`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(masterData)
       });
-    } catch (e) {}
+      const text = await res.text();
+      let data = {};
+      try {
+        data = JSON.parse(text);
+      } catch (err) {
+        const cleanMsg = text.replace(/<[^>]*>?/gm, ' ').replace(/\s+/g, ' ').trim();
+        throw new Error(cleanMsg.slice(0, 180) || `Server tidak mengembalikan JSON (HTTP ${res.status})`);
+      }
+      if (!res.ok) {
+        throw new Error(data.error || `Server mengembalikan status HTTP ${res.status}`);
+      }
+      return data;
+    } catch (e) {
+      console.error('Gagal simpan data master ke server:', e);
+      throw e;
+    }
   },
 
     async scanNota(imageBase64, mediaType = 'image/jpeg', clientApiKey = '') {
