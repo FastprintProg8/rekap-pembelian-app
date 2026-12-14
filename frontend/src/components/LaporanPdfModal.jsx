@@ -142,30 +142,16 @@ export default function LaporanPdfModal({
               });
             };
 
-            const colorProps = [
-              'color',
-              'backgroundColor',
-              'borderTopColor',
-              'borderRightColor',
-              'borderBottomColor',
-              'borderLeftColor',
-              'outlineColor',
-              'textDecorationColor',
-              'fill',
-              'stroke',
-              'boxShadow',
-              'backgroundImage'
-            ];
-
             const elements = clonedDoc.querySelectorAll('*');
             elements.forEach((el) => {
               const cs = clonedDoc.defaultView.getComputedStyle(el);
-              colorProps.forEach((prop) => {
-                const val = cs[prop];
+              for (let i = 0; i < cs.length; i++) {
+                const prop = cs[i];
+                const val = cs.getPropertyValue(prop);
                 if (val && val.includes('oklch')) {
-                  el.style[prop] = convertOklch(val);
+                  el.style.setProperty(prop, convertOklch(val));
                 }
-              });
+              }
             });
 
             // Bersihkan juga aturan oklch(...) secara rekursif (termasuk di dalam @layer / @media / CSS variables)
