@@ -168,16 +168,26 @@ export default function LaporanPdfModal({
               });
             });
 
-            // Bersihkan juga aturan oklch(...) di dalam stylesheet clonedDoc
+            // Bersihkan juga aturan oklch(...) secara rekursif (termasuk di dalam @layer / @media / CSS variables)
+            const processRules = (rules) => {
+              if (!rules) return;
+              Array.from(rules).forEach((rule) => {
+                if (rule.cssRules) processRules(rule.cssRules);
+                if (rule.style) {
+                  for (let i = 0; i < rule.style.length; i++) {
+                    const prop = rule.style[i];
+                    const val = rule.style.getPropertyValue(prop);
+                    if (val && val.includes('oklch')) {
+                      rule.style.setProperty(prop, convertOklch(val), rule.style.getPropertyPriority(prop));
+                    }
+                  }
+                }
+              });
+            };
+
             Array.from(clonedDoc.styleSheets || []).forEach((sheet) => {
               try {
-                const rules = sheet.cssRules || sheet.rules;
-                if (!rules) return;
-                Array.from(rules).forEach((rule) => {
-                  if (rule.style && rule.style.cssText && rule.style.cssText.includes('oklch')) {
-                    rule.style.cssText = convertOklch(rule.style.cssText);
-                  }
-                });
+                processRules(sheet.cssRules || sheet.rules);
               } catch (e) {}
             });
           }
