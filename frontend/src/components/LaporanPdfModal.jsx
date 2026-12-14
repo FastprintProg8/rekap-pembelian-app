@@ -167,6 +167,19 @@ export default function LaporanPdfModal({
                 }
               });
             });
+
+            // Bersihkan juga aturan oklch(...) di dalam stylesheet clonedDoc
+            Array.from(clonedDoc.styleSheets || []).forEach((sheet) => {
+              try {
+                const rules = sheet.cssRules || sheet.rules;
+                if (!rules) return;
+                Array.from(rules).forEach((rule) => {
+                  if (rule.style && rule.style.cssText && rule.style.cssText.includes('oklch')) {
+                    rule.style.cssText = convertOklch(rule.style.cssText);
+                  }
+                });
+              } catch (e) {}
+            });
           }
         },
         jsPDF: {
