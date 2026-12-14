@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import { X, Printer, Download, Calendar, DollarSign, CheckCircle2, Clock, Image as ImageIcon, FileCheck, Loader2 } from 'lucide-react';
-import html2pdf from 'html2pdf.js';
 import { formatRupiah, formatTanggal, resolveImageUrl } from '../utils/formatters';
 
 export default function LaporanPdfModal({
@@ -131,30 +130,26 @@ export default function LaporanPdfModal({
           logging: false,
           scrollY: 0,
           scrollX: 0,
+          backgroundColor: '#ffffff',
           onclone: (clonedDoc) => {
-            const ctx = document.createElement('canvas').getContext('2d');
-            const convertOklch = (val) => {
-              if (!val || !val.includes('oklch')) return val;
-              return val.replace(/oklch\([^)]+\)/g, (match) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1;
+            canvas.height = 1;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            const hasUnsupportedColor = (val) => val && /(?:oklch|oklab|lab|lch)\(/.test(val);
+            const convertColor = (val) => {
+              if (!hasUnsupportedColor(val)) return val;
+              return val.replace(/(?:oklch|oklab|lab|lch)\([^)]+\)/g, (match) => {
+                ctx.clearRect(0, 0, 1, 1);
                 ctx.fillStyle = '#000000';
                 ctx.fillStyle = match;
-                return ctx.fillStyle;
+                ctx.fillRect(0, 0, 1, 1);
+                const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+                return a === 255 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
               });
             };
 
-            const elements = clonedDoc.querySelectorAll('*');
-            elements.forEach((el) => {
-              const cs = clonedDoc.defaultView.getComputedStyle(el);
-              for (let i = 0; i < cs.length; i++) {
-                const prop = cs[i];
-                const val = cs.getPropertyValue(prop);
-                if (val && val.includes('oklch')) {
-                  el.style.setProperty(prop, convertOklch(val));
-                }
-              }
-            });
-
-            // Bersihkan juga aturan oklch(...) secara rekursif (termasuk di dalam @layer / @media / CSS variables)
+            // Bersihkan aturan oklch/oklab secara rekursif di stylesheet (termasuk @layer / @media / CSS variables)
             const processRules = (rules) => {
               if (!rules) return;
               Array.from(rules).forEach((rule) => {
@@ -163,8 +158,8 @@ export default function LaporanPdfModal({
                   for (let i = 0; i < rule.style.length; i++) {
                     const prop = rule.style[i];
                     const val = rule.style.getPropertyValue(prop);
-                    if (val && val.includes('oklch')) {
-                      rule.style.setProperty(prop, convertOklch(val), rule.style.getPropertyPriority(prop));
+                    if (hasUnsupportedColor(val)) {
+                      rule.style.setProperty(prop, convertColor(val), rule.style.getPropertyPriority(prop));
                     }
                   }
                 }
@@ -175,6 +170,21 @@ export default function LaporanPdfModal({
               try {
                 processRules(sheet.cssRules || sheet.rules);
               } catch (e) {}
+            });
+
+            clonedDoc.documentElement.style.setProperty('background-color', '#ffffff', 'important');
+            clonedDoc.body?.style.setProperty('background-color', '#ffffff', 'important');
+
+            const elements = clonedDoc.querySelectorAll('*');
+            elements.forEach((el) => {
+              const cs = clonedDoc.defaultView.getComputedStyle(el);
+              for (let i = 0; i < cs.length; i++) {
+                const prop = cs[i];
+                const val = cs.getPropertyValue(prop);
+                if (hasUnsupportedColor(val)) {
+                  el.style.setProperty(prop, convertColor(val), 'important');
+                }
+              }
             });
           }
         },
@@ -188,6 +198,7 @@ export default function LaporanPdfModal({
         }
       };
 
+      const { default: html2pdf } = await import('html2pdf.js');
       await html2pdf().set(opt).from(element).save();
     } catch (error) {
       console.error('Gagal men-generate PDF:', error);

@@ -22,7 +22,7 @@ export const api = {
     } catch (e) {}
 
     try {
-      const res = await fetch(`${getApiBase()}/state`);
+      const res = await fetch(`${getApiBase()}/state?lite=1`);
       if (res.ok) {
         const data = await res.json();
         const serverAiKey = data.ai_config?.apiKey || '';

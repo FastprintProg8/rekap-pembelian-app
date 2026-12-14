@@ -366,30 +366,33 @@ if ($uri === '/api/pembelian' && $method === 'GET') {
 
 // 1. GET /api/state
 if ($uri === '/api/state' && $method === 'GET') {
-    $orderSql = "CASE WHEN LOWER(TRIM(COALESCE(status, ''))) = 'belum' THEN 1 WHEN LOWER(TRIM(COALESCE(status, ''))) = 'diproses' THEN 2 ELSE 3 END ASC, tanggal DESC, createdAt DESC";
-    $pQuery = $pdo->query("SELECT * FROM pembelian ORDER BY $orderSql");
-    $pembelian = $pQuery->fetchAll();
+    $pembelian = [];
+    if (!isset($_GET['lite']) || $_GET['lite'] !== '1') {
+        $orderSql = "CASE WHEN LOWER(TRIM(COALESCE(status, ''))) = 'belum' THEN 1 WHEN LOWER(TRIM(COALESCE(status, ''))) = 'diproses' THEN 2 ELSE 3 END ASC, tanggal DESC, createdAt DESC";
+        $pQuery = $pdo->query("SELECT * FROM pembelian ORDER BY $orderSql");
+        $pembelian = $pQuery->fetchAll();
 
-    $iQuery = $pdo->query("SELECT * FROM pembelian_items ORDER BY pembelian_id, urutan ASC");
-    $itemsMap = [];
-    while ($row = $iQuery->fetch()) {
-        $pid = $row['pembelian_id'];
-        if (!isset($itemsMap[$pid])) $itemsMap[$pid] = [];
-        $itemsMap[$pid][] = [
-            'nama' => $row['nama'] ?: '',
-            'qty' => floatval($row['qty']),
-            'satuan' => $row['satuan'] ?: '',
-            'harga' => floatval($row['harga'])
-        ];
-    }
+        $iQuery = $pdo->query("SELECT * FROM pembelian_items ORDER BY pembelian_id, urutan ASC");
+        $itemsMap = [];
+        while ($row = $iQuery->fetch()) {
+            $pid = $row['pembelian_id'];
+            if (!isset($itemsMap[$pid])) $itemsMap[$pid] = [];
+            $itemsMap[$pid][] = [
+                'nama' => $row['nama'] ?: '',
+                'qty' => floatval($row['qty']),
+                'satuan' => $row['satuan'] ?: '',
+                'harga' => floatval($row['harga'])
+            ];
+        }
 
-    foreach ($pembelian as &$p) {
-        $p['items'] = isset($itemsMap[$p['id']]) ? $itemsMap[$p['id']] : [];
-        $p['diskon'] = floatval($p['diskon']);
-        $p['ongkir'] = floatval($p['ongkir']);
-        $p['biaya'] = floatval($p['biaya']);
-        $p['totalNota'] = $p['totalNota'] !== null ? floatval($p['totalNota']) : null;
-        $p['createdAt'] = intval($p['createdAt']);
+        foreach ($pembelian as &$p) {
+            $p['items'] = isset($itemsMap[$p['id']]) ? $itemsMap[$p['id']] : [];
+            $p['diskon'] = floatval($p['diskon']);
+            $p['ongkir'] = floatval($p['ongkir']);
+            $p['biaya'] = floatval($p['biaya']);
+            $p['totalNota'] = $p['totalNota'] !== null ? floatval($p['totalNota']) : null;
+            $p['createdAt'] = intval($p['createdAt']);
+        }
     }
 
     $stM = $pdo->prepare("SELECT value FROM master_config WHERE `key` = 'master'");

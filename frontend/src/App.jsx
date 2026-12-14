@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import StatusCards from './components/StatusCards';
 import FilterBar from './components/FilterBar';
 import TabelTransaksi from './components/TabelTransaksi';
@@ -42,13 +42,15 @@ export default function App() {
   const [isBackupOpen, setIsBackupOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isPdfOpen, setIsPdfOpen] = useState(false);
+  const [isPdfLoading, setIsPdfLoading] = useState(false);
 
   // Buka modal cetak PDF: Pastikan mengambil seluruh data sesuai filter aktif
   const [pdfItems, setPdfItems] = useState([]);
 
   const handleOpenPdf = async () => {
+    if (isPdfLoading) return;
     if (isServer) {
-      setLoading(true);
+      setIsPdfLoading(true);
       try {
         const res = await api.getPembelianServer({
           page: 1,
@@ -64,7 +66,7 @@ export default function App() {
       } catch (e) {
         setPdfItems(pembelian);
       } finally {
-        setLoading(false);
+        setIsPdfLoading(false);
       }
     } else {
       setPdfItems(filteredItems);
@@ -135,9 +137,15 @@ export default function App() {
     setLoading(false);
   };
 
+  const skipInitialFilterRef = useRef(true);
+
   // Trigger server-side fetch saat filter berubah
   useEffect(() => {
     if (isServer) {
+      if (skipInitialFilterRef.current) {
+        skipInitialFilterRef.current = false;
+        return;
+      }
       const timer = setTimeout(() => {
         fetchServerPembelian(1);
       }, 300);
@@ -460,11 +468,12 @@ export default function App() {
             {/* Tombol Cetak / PDF Laporan */}
             <button
               onClick={handleOpenPdf}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 p-2 sm:px-3 sm:py-2 rounded-xl transition cursor-pointer border border-slate-200/80 shadow-2xs"
+              disabled={isPdfLoading}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 disabled:opacity-50 p-2 sm:px-3 sm:py-2 rounded-xl transition cursor-pointer border border-slate-200/80 shadow-2xs"
               title="Cetak atau Simpan Laporan PDF"
             >
               <Printer className="w-4 h-4 text-slate-600" />
-              <span className="hidden md:inline">Cetak PDF</span>
+              <span className="hidden md:inline">{isPdfLoading ? 'Menyiapkan...' : 'Cetak PDF'}</span>
             </button>
 
             {/* Tombol Menu & Pengaturan */}
